@@ -1,0 +1,29 @@
+﻿name: medic_billing
+description: Ayyora - multi-store medical billing app for medical shops with Gmail OTP login, Postgres storage and thermal printing.
+publish_to: "none"
+version: 2.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.5+1
+  http: ^1.2.2
+  intl: ^0.20.3
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  excel: ^4.0.6
+  file_picker: ^13.6.1
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/app_icon.png

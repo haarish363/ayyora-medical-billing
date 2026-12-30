@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ayyora – Medical Billing API</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        background: #f4f7fb;
+        color: #0f172a;
+      }
+      main {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 32px 36px;
+        max-width: 520px;
+        margin: 24px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 12px;
+      }
+      .brand img {
+        width: 56px;
+        height: 56px;
+        border-radius: 13px;
+        box-shadow: 0 6px 16px rgb(15 23 42 / 0.2);
+        flex: none;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      p {
+        color: #475569;
+        line-height: 1.6;
+        margin: 8px 0;
+      }
+      code {
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+      a {
+        color: #0f766e;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img src="/favicon.png" alt="Ayyora app icon" />
+        <h1>Ayyora Medical Billing API</h1>
+      </header>
+      <p>The API is running on Netlify Functions.</p>
+      <p>Health check: <a href="/api/health">/api/health</a></p>
+      <p>
+        Account endpoints live under <code>/api/auth</code> (register, login,
+        verify-otp, resend-otp, forgot-password, reset-password, me, logout).
+      </p>
+      <p>
+        Store endpoints live under <code>/api</code> (products, customers,
+        templates, invoices, stats, inward) and need a Bearer session token.
+        Every medical store only sees the data of its own indexing code.
+      </p>
+    </main>
+  </body>
+</html>
