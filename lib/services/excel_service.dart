@@ -6,25 +6,31 @@ import '../models/models.dart';
 
 /// Builds and reads the inward (bulk stock) Excel file.
 ///
-/// The template keeps only the columns the app actually stores: medicine,
-/// code, batch, expiry, quantity, free units and selling price. Sheets in
-/// supplier invoice layout (with extra columns such as S.No, HSN, GST % or
-/// Amount) can still be uploaded; those extra columns are ignored.
+/// The template keeps the columns the app stores: medicine, code, batch, HSN,
+/// expiry, quantity, free units, GST % and selling price. Sheets in supplier
+/// invoice layout (with extra columns such as S.No, Rate or Amount) can still
+/// be uploaded; HSN and GST % are saved, while invoice-only columns are ignored.
 class ExcelService {
   static const List<String> headers = [
     'Medicine Name',
     'Tablet Code',
     'Batch No',
+    'HSN',
     'Expiry (MM/YY)',
     'Qty',
     'Free',
+    'GST %',
     'Price (MRP)',
   ];
 
-  /// Rows below the header whose Expiry cell is pre-formatted as Text, so
-  /// Excel keeps `05/28` as typed instead of turning it into a date with the
-  /// current year.
-  static const int _expiryTextRows = 500;
+  /// Column indexes in [headers] that are pre-formatted as Text.
+  static const int _hsnColumn = 3;
+  static const int _expiryColumn = 4;
+
+  /// Rows below the header whose HSN and Expiry cells are pre-formatted as
+  /// Text, so Excel keeps `05/28` as typed instead of turning it into a date
+  /// with the current year and keeps HSN codes like `0401` intact.
+  static const int _textFormattedRows = 500;
 
   /// Creates the downloadable inward template.
   static Uint8List buildInwardTemplate() {
@@ -45,19 +51,21 @@ class ExcelService {
         cellStyle: headerStyle,
       );
     }
-    const widths = <double>[36, 16, 16, 18, 8, 8, 14];
+    const widths = <double>[36, 16, 16, 14, 18, 8, 8, 10, 14];
     for (var col = 0; col < widths.length; col++) {
       sheet.setColumnWidth(col, widths[col]);
     }
 
-    // Text format keeps "05/28" as typed in Excel/WPS.
+    // Text format keeps "05/28" as typed and HSN codes like "0401" intact.
     final textStyle = CellStyle(numberFormat: NumFormat.standard_49);
-    for (var row = 1; row <= _expiryTextRows; row++) {
-      sheet.updateCell(
-        CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row),
-        null,
-        cellStyle: textStyle,
-      );
+    for (var row = 1; row <= _textFormattedRows; row++) {
+      for (final column in const [_hsnColumn, _expiryColumn]) {
+        sheet.updateCell(
+          CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row),
+          null,
+          cellStyle: textStyle,
+        );
+      }
     }
 
     final help = excel['Instructions'];
@@ -70,22 +78,29 @@ class ExcelService {
       '3. Tablet Code is optional but recommended. It is shown on the bill search '
           'and lets you find tablets by code.',
       '4. Batch No is optional. It is saved on the tablet and shown in stock.',
-      '5. Expiry is optional. Type MM/YY like 05/28 (May 2028). '
+      '5. HSN is optional. Enter the HSN/SAC code like 30049099. '
+          'The column is text-formatted so leading zeros are kept.',
+      '6. Expiry is optional. Type MM/YY like 05/28 (May 2028). '
           'YYYY-MM-DD like 2028-05-31 also works. The column is text-formatted.',
-      '6. Qty is the number of units received. It is ADDED to current stock.',
-      '7. Free is optional. Free units on the invoice are added to stock too '
+      '7. Qty is the number of units received. It is ADDED to current stock.',
+      '8. Free is optional. Free units on the invoice are added to stock too '
           '(Qty + Free).',
-      '8. Price (MRP) is the selling price per unit. Leave 0 to keep the existing price.',
-      '9. Save the file as .xlsx and upload it from the Inward screen.',
+      '9. GST % is optional (0 to 100, like 5 or 12). It is saved on the tablet '
+          'for reference; bill totals are not changed by GST.',
+      '10. Price (MRP) is the selling price per unit. Leave 0 to keep the existing price.',
+      '11. Save the file as .xlsx and upload it from the Inward screen.',
       '',
       'SUPPLIER INVOICE SHEETS',
       'A sheet in supplier invoice layout also works. These headers are recognised: '
-          'Description & Packing / Medicine Name, Batch No, Exp / Expiry, Qty, Free, Rate, MRP.',
+          'Description & Packing / Medicine Name, HSN/SAC, Batch No, Exp / Expiry, '
+          'Qty, Free, Rate, MRP, GST %.',
       'MRP is used as the selling price. If there is no MRP column, Price is used, '
-          'then Rate. HSN, GST %, Amount and S.No are not stored and are ignored.',
+          'then Rate. HSN and GST % are saved on the tablet. S.No, Amount and other '
+          'invoice-only columns are ignored.',
       '',
       'If a tablet code or name already exists, its stock is increased and its',
-      'code/price/batch/expiry are updated. If it is new, a new tablet row is created.',
+      'code, price, batch, HSN, GST % and expiry are updated when the sheet has a value.',
+      'If it is new, a new tablet row is created.',
       '',
       'Only the first sheet is read when uploading.',
     ];
@@ -166,6 +181,51 @@ class ExcelService {
         'bno',
       ],
       contains: const ['batch'],
+    );
+    final hsnCol = _findColumn(
+      header,
+      exact: const [
+        'hsn',
+        'hsn sac',
+        'hsn code',
+        'hsn no',
+        'hsn number',
+        'hsn sac code',
+      ],
+      contains: const ['hsn'],
+      exclude: const ['amount', 'amt'],
+    );
+    final gstCol = _findColumn(
+      header,
+      exact: const [
+        'gst',
+        'gst rate',
+        'gst percent',
+        'gst percentage',
+        'gst pct',
+        'tax',
+        'tax rate',
+        'tax percent',
+        'tax percentage',
+        'tax pct',
+        'igst',
+        'igst rate',
+        'igst percent',
+        'igst percentage',
+        'igst pct',
+      ],
+      contains: const ['gst', 'tax rate', 'tax percent', 'tax pct', 'igst'],
+      exclude: const [
+        'gstin',
+        'gst no',
+        'gst number',
+        'gst amount',
+        'gst amt',
+        'total gst',
+        'taxable',
+        'amount',
+        'amt',
+      ],
     );
     final expiryCol = _findColumn(
       header,
@@ -279,6 +339,8 @@ class ExcelService {
       final name = at(nameCol);
       final code = at(codeCol);
       final batch = at(batchCol);
+      final hsn = _normalizeHsn(at(hsnCol));
+      final gstText = at(gstCol);
       var priceText = '';
       for (final column in priceCols) {
         final candidate = at(column);
@@ -294,6 +356,8 @@ class ExcelService {
       if (name.isEmpty &&
           code.isEmpty &&
           batch.isEmpty &&
+          hsn.isEmpty &&
+          gstText.isEmpty &&
           priceText.isEmpty &&
           qtyText.isEmpty &&
           freeText.isEmpty &&
@@ -304,6 +368,11 @@ class ExcelService {
       String? error;
       if (name.isEmpty) {
         error = 'Medicine Name is empty';
+      }
+
+      final gst = _parseGst(gstText);
+      if (error == null && gstText.trim().isNotEmpty && gst == null) {
+        error = 'GST % must be a number between 0 and 100';
       }
 
       final price = _parseNumber(priceText);
@@ -337,6 +406,8 @@ class ExcelService {
         name: name,
         code: code,
         batch: batch,
+        hsn: hsn,
+        gst: gst,
         price: price,
         qty: (qty ?? 0) + (free ?? 0),
         freeQty: free ?? 0,
@@ -355,13 +426,17 @@ class ExcelService {
   /// Creates an Excel export of the current stock list.
   static Uint8List buildStockExport(List<Product> products) {
     final excel = Excel.createExcel();
+    final defaultSheet = excel.getDefaultSheet()!;
+    excel.rename(defaultSheet, 'Stock');
     final sheet = excel['Stock'];
 
     const header = [
       'Tablet Name',
       'Tablet Code',
       'Batch',
+      'HSN',
       'Price',
+      'GST %',
       'Stock',
       'Expiry',
     ];
@@ -369,16 +444,20 @@ class ExcelService {
     sheet.setColumnWidth(0, 34);
     sheet.setColumnWidth(1, 16);
     sheet.setColumnWidth(2, 16);
-    sheet.setColumnWidth(3, 12);
+    sheet.setColumnWidth(3, 14);
     sheet.setColumnWidth(4, 12);
-    sheet.setColumnWidth(5, 16);
+    sheet.setColumnWidth(5, 10);
+    sheet.setColumnWidth(6, 12);
+    sheet.setColumnWidth(7, 16);
 
     for (final product in products) {
       sheet.appendRow([
         TextCellValue(product.name),
         TextCellValue(product.code),
         TextCellValue(product.batch),
+        TextCellValue(product.hsn),
         DoubleCellValue(product.price),
+        DoubleCellValue(product.gst),
         IntCellValue(product.stock),
         TextCellValue(product.expiry ?? ''),
       ]);
@@ -391,10 +470,8 @@ class ExcelService {
     return Uint8List.fromList(bytes);
   }
 
-  static String _normalizeHeader(String raw) => raw
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-      .trim();
+  static String _normalizeHeader(String raw) =>
+      raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
   static int _findColumn(
     List<String> header, {
@@ -433,6 +510,28 @@ class ExcelService {
     return double.tryParse(cleaned) ?? 0;
   }
 
+  /// HSN cells are stored as text. Excel may hand back numeric cells as
+  /// `30043900.0`, so drop a trailing `.0` while keeping text codes as typed.
+  static String _normalizeHsn(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return '';
+    final numeric = RegExp(r'^(\d+)\.0+$').firstMatch(text);
+    return numeric == null ? text : numeric.group(1)!;
+  }
+
+  /// Returns null for a blank GST cell (keep any stored GST %) or a number
+  /// from 0 to 100. Invalid input also returns null; callers check whether
+  /// the cell was non-empty to report the validation error.
+  static double? _parseGst(String raw) {
+    final text = raw.trim().replaceAll('%', '').trim();
+    if (text.isEmpty) return null;
+    final value = double.tryParse(text);
+    if (value == null || !value.isFinite || value < 0 || value > 100) {
+      return null;
+    }
+    return value;
+  }
+
   static int? _parseQty(String raw) {
     if (raw.trim().isEmpty) return 0;
     final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-]'), '');
@@ -450,8 +549,8 @@ class ExcelService {
     final text = raw.trim();
     if (text.isEmpty) return null;
 
-    final ymd =
-        RegExp(r'^(\d{4})[\-/.](\d{1,2})(?:[\-/.](\d{1,2}))?$').firstMatch(text);
+    final ymd = RegExp(r'^(\d{4})[\-/.](\d{1,2})(?:[\-/.](\d{1,2}))?$')
+        .firstMatch(text);
     if (ymd != null) {
       final year = int.parse(ymd.group(1)!);
       final month = int.parse(ymd.group(2)!);

@@ -1,7 +1,8 @@
-﻿import 'dart:typed_data';
+import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medic_billing/models/models.dart';
 import 'package:medic_billing/services/excel_service.dart';
 
 Uint8List _xlsx(List<List<CellValue?>> rows) {
@@ -16,9 +17,8 @@ Uint8List _xlsx(List<List<CellValue?>> rows) {
 }
 
 List<CellValue?> _textRow(List<Object> values) => values
-    .map<CellValue?>((value) => value is CellValue
-        ? value
-        : TextCellValue(value.toString()))
+    .map<CellValue?>(
+        (value) => value is CellValue ? value : TextCellValue(value.toString()))
     .toList();
 
 List<CellValue?> _row(List<Object> values) => _textRow(values);
@@ -42,9 +42,11 @@ void main() {
         'Medicine Name',
         'Tablet Code',
         'Batch No',
+        'HSN',
         'Expiry (MM/YY)',
         'Qty',
         'Free',
+        'GST %',
         'Price (MRP)',
       ]);
       expect(excel.tables.containsKey('Instructions'), isTrue);
@@ -81,6 +83,8 @@ void main() {
       expect(row.qty, 10);
       expect(row.freeQty, 0);
       expect(row.expiry, '2027-08-31');
+      expect(row.hsn, isEmpty);
+      expect(row.gst, isNull);
     });
 
     test('supplier invoice layout uses MRP, adds Free and parses MM/YY', () {
@@ -152,6 +156,8 @@ void main() {
       expect(first.isValid, isTrue, reason: first.error);
       expect(first.name, 'PARACIP SUSPENSION 60ml 250mg');
       expect(first.batch, '1CHL6154');
+      expect(first.hsn, '30043900');
+      expect(first.gst, 5);
       expect(first.expiry, '2028-05');
       expect(first.qty, 12);
       expect(first.freeQty, 2);
@@ -160,6 +166,8 @@ void main() {
       final second = rows[1];
       expect(second.isValid, isTrue, reason: second.error);
       expect(second.name, 'DOLO 650');
+      expect(second.hsn, '30042000');
+      expect(second.gst, 5);
       expect(second.expiry, '2027-12');
       expect(second.qty, 5);
       expect(second.freeQty, 0);
@@ -167,6 +175,8 @@ void main() {
 
       final third = rows[2];
       expect(third.isValid, isTrue, reason: third.error);
+      expect(third.hsn, '30042010');
+      expect(third.gst, 5);
       expect(third.expiry, '2028-06');
       expect(third.qty, 4);
       expect(third.freeQty, 1);
@@ -205,9 +215,88 @@ void main() {
       expect(row.isValid, isTrue, reason: row.error);
       expect(row.name, 'Azithral 500');
       expect(row.batch, 'AZ01');
+      expect(row.hsn, '30042010');
+      expect(row.gst, 5);
       expect(row.expiry, '2028-06');
       expect(row.qty, 10);
       expect(row.price, 12.5);
+    });
+
+    test('reads HSN and GST % from the new template headers', () {
+      final bytes = _xlsx([
+        _row([
+          'Medicine Name',
+          'Tablet Code',
+          'Batch No',
+          'HSN',
+          'Expiry (MM/YY)',
+          'Qty',
+          'Free',
+          'GST %',
+          'Price (MRP)',
+        ]),
+        _row([
+          'Dolo 650',
+          'D650',
+          'DL1',
+          const DoubleCellValue(30043900.0),
+          '05/28',
+          '10',
+          '1',
+          '5%',
+          '43.10',
+        ]),
+        _row([
+          'Azithral 500',
+          'AZ500',
+          'AZ1',
+          const IntCellValue(30042010),
+          '06/28',
+          const IntCellValue(2),
+          const IntCellValue(0),
+          const IntCellValue(12),
+          const DoubleCellValue(98.5),
+        ]),
+        _row(['No GST', '', '', '', '', '3', '', '', '10']),
+      ]);
+
+      final rows = ExcelService.parseInward(bytes);
+      expect(rows, hasLength(3));
+
+      expect(rows[0].isValid, isTrue, reason: rows[0].error);
+      expect(rows[0].hsn, '30043900');
+      expect(rows[0].gst, 5);
+      expect(rows[0].qty, 11);
+
+      expect(rows[1].isValid, isTrue, reason: rows[1].error);
+      expect(rows[1].hsn, '30042010');
+      expect(rows[1].gst, 12);
+
+      expect(rows[2].isValid, isTrue, reason: rows[2].error);
+      expect(rows[2].hsn, isEmpty);
+      expect(rows[2].gst, isNull);
+    });
+
+    test('validates GST % and does not confuse GSTIN with GST %', () {
+      final bytes = _xlsx([
+        _row(['Medicine Name', 'Qty', 'GST %', 'GSTIN']),
+        _row(['Valid zero', '1', '0', '33ABCDE1234F1Z5']),
+        _row(['Too high', '1', '101', '']),
+        _row(['Negative', '1', '-1', '']),
+        _row(['Not a number', '1', 'abc', '']),
+        _row(['Only GSTIN', '1', '', '33ABCDE1234F1Z5']),
+      ]);
+
+      final rows = ExcelService.parseInward(bytes);
+      expect(rows[0].isValid, isTrue, reason: rows[0].error);
+      expect(rows[0].gst, 0);
+      for (final index in [1, 2, 3]) {
+        expect(rows[index].isValid, isFalse, reason: 'row $index');
+        expect(rows[index].gst, isNull);
+        expect(rows[index].error, 'GST % must be a number between 0 and 100');
+      }
+      expect(rows[4].isValid, isTrue, reason: rows[4].error);
+      expect(rows[4].gst, isNull);
     });
 
     test('MRP wins over Price and Rate regardless of column order', () {
@@ -305,6 +394,8 @@ void main() {
       expect(row.expiry, isNull);
       expect(row.batch, isEmpty);
       expect(row.code, isEmpty);
+      expect(row.hsn, isEmpty);
+      expect(row.gst, isNull);
     });
 
     test('missing name or quantity column throws a clear error', () {
@@ -344,6 +435,54 @@ void main() {
         () => ExcelService.parseInward([1, 2, 3, 4]),
         throwsA(predicate((e) => '$e'.contains('not a valid .xlsx file'))),
       );
+    });
+  });
+
+  group('stock export', () {
+    test('includes HSN and GST % columns', () {
+      final bytes = ExcelService.buildStockExport(const [
+        Product(
+          id: 1,
+          name: 'Dolo 650',
+          code: 'D650',
+          batch: 'DL1',
+          hsn: '30049099',
+          gst: 12,
+          price: 30.5,
+          stock: 40,
+          expiry: '2028-05',
+        ),
+      ]);
+      final excel = Excel.decodeBytes(bytes);
+      expect(excel.tables.keys, ['Stock']);
+      final sheet = excel.tables['Stock']!;
+      final header = [
+        for (final cell in sheet.rows.first)
+          (cell!.value as TextCellValue).value.text,
+      ];
+      expect(header, [
+        'Tablet Name',
+        'Tablet Code',
+        'Batch',
+        'HSN',
+        'Price',
+        'GST %',
+        'Stock',
+        'Expiry',
+      ]);
+      final row = sheet.rows[1];
+      expect((row[0]!.value as TextCellValue).value.text, 'Dolo 650');
+      expect((row[3]!.value as TextCellValue).value.text, '30049099');
+      expect((row[4]!.value as DoubleCellValue).value, 30.5);
+      final gstCell = row[5]!.value;
+      expect(
+        gstCell is IntCellValue
+            ? gstCell.value
+            : (gstCell as DoubleCellValue).value,
+        12,
+      );
+      expect((row[6]!.value as IntCellValue).value, 40);
+      expect((row[7]!.value as TextCellValue).value.text, '2028-05');
     });
   });
 }

@@ -72,6 +72,10 @@ void main() {
       expect(formatExpiryDisplay(null), '—');
       expect(formatExpiryDisplay('2028-13'), '2028-13');
       expect(formatExpiryDisplay('soon'), 'soon');
+      expect(formatPercent(0), '0%');
+      expect(formatPercent(5), '5%');
+      expect(formatPercent(5.5), '5.5%');
+      expect(formatPercent(12.25), '12.25%');
     });
   });
 

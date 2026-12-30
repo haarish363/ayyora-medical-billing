@@ -174,7 +174,7 @@ class _InwardScreenState extends State<InwardScreen> {
                         icon: Icons.download_outlined,
                         title: 'Download Template',
                         description:
-                            'The template has columns for Medicine Name, Tablet Code, Batch No, Expiry, Qty, Free and Price (MRP). Supplier invoice sheets with Exp, Rate or MRP columns also work. Keep the header row unchanged.',
+                            'The template has columns for Medicine Name, Tablet Code, Batch No, HSN, Expiry, Qty, Free, GST % and Price (MRP). Supplier invoice sheets with Exp, Rate, MRP, HSN or GST % columns also work. Keep the header row unchanged.',
                         action: OutlinedButton.icon(
                           onPressed: _busy ? null : _downloadTemplate,
                           icon: const Icon(Icons.download_outlined, size: 18),
@@ -759,6 +759,16 @@ class _PreviewCard extends StatelessWidget {
                   label: 'Batch ${row.batch}',
                   color: AppColors.secondary,
                 ),
+              if (row.hsn.isNotEmpty)
+                _MiniPill(
+                  label: 'HSN ${row.hsn}',
+                  color: AppColors.secondary,
+                ),
+              if (row.gst != null)
+                _MiniPill(
+                  label: 'GST ${formatPercent(row.gst!)}',
+                  color: AppColors.secondary,
+                ),
               if (row.freeQty > 0)
                 _MiniPill(
                   label: 'Free ${row.freeQty} (in Qty)',
@@ -884,12 +894,17 @@ class _PreviewTableRow extends StatelessWidget {
                     height: 1.3,
                   ),
                 ),
-                if (row.code.isNotEmpty || row.batch.isNotEmpty) ...[
+                if (row.code.isNotEmpty ||
+                    row.batch.isNotEmpty ||
+                    row.hsn.isNotEmpty ||
+                    row.gst != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     [
                       if (row.code.isNotEmpty) 'Code ${row.code}',
                       if (row.batch.isNotEmpty) 'Batch ${row.batch}',
+                      if (row.hsn.isNotEmpty) 'HSN ${row.hsn}',
+                      if (row.gst != null) 'GST ${formatPercent(row.gst!)}',
                     ].join(' · '),
                     softWrap: true,
                     style: const TextStyle(
@@ -1017,6 +1032,7 @@ class _StockCard extends StatelessWidget {
     final meta = [
       if (product.code.isNotEmpty) 'Code ${product.code}',
       if (product.batch.isNotEmpty) 'Batch ${product.batch}',
+      if (product.hsn.isNotEmpty) 'HSN ${product.hsn}',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -1065,6 +1081,10 @@ class _StockCard extends StatelessWidget {
                       color: AppColors.primaryDark,
                     ),
                     _MiniPill(
+                      label: 'GST ${formatPercent(product.gst)}',
+                      color: AppColors.secondary,
+                    ),
+                    _MiniPill(
                       label: 'Stock ${product.stock}',
                       color: low ? AppColors.danger : AppColors.primaryDark,
                     ),
@@ -1097,7 +1117,7 @@ class _StockTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const minWidth = 700.0;
+    const minWidth = 900.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final table = Column(
@@ -1117,10 +1137,19 @@ class _StockTable extends StatelessWidget {
                   ),
                   Expanded(flex: 2, child: Text('CODE', style: _headerStyle)),
                   Expanded(flex: 2, child: Text('BATCH', style: _headerStyle)),
+                  Expanded(flex: 2, child: Text('HSN', style: _headerStyle)),
                   Expanded(
                     flex: 2,
                     child: Text(
                       'PRICE',
+                      textAlign: TextAlign.right,
+                      style: _headerStyle,
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Text(
+                      'GST',
                       textAlign: TextAlign.right,
                       style: _headerStyle,
                     ),
@@ -1208,6 +1237,14 @@ class _StockTableRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
+              product.hsn.isEmpty ? '—' : product.hsn,
+              softWrap: true,
+              style: const TextStyle(fontSize: 12, color: AppColors.secondary),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
               formatMoney(product.price),
               textAlign: TextAlign.right,
               softWrap: true,
@@ -1215,6 +1252,19 @@ class _StockTableRow extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: AppColors.text,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 1,
+            child: Text(
+              formatPercent(product.gst),
+              textAlign: TextAlign.right,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.secondary,
               ),
             ),
           ),

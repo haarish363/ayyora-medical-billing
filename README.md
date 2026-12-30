@@ -67,7 +67,7 @@ logout button at the bottom.
 | **New Bill** | Type a saved customer's mobile number to auto-fill the name and layout, search a tablet by name or code, set quantity and morning/evening/night dosage, apply a discount and save/print. Stock is reduced when the bill is saved. New customers are saved once with their number. |
 | **Invoices** | Search recent bills by invoice number, customer or phone, then open the bill actions to edit or reprint. |
 | **Customers** | Search customers, then add/edit/delete with phone, address and their default bill layout. |
-| **Stock / Tablets** | Search tablets by name or code, add/edit/delete stock, and filter by All, Low Stock or Near Expiry. The list is paginated with five tablets per page. |
+| **Stock / Tablets** | Search tablets by name or code, add/edit/delete stock (including HSN/SAC and GST %), and filter by All, Low Stock or Near Expiry. The list is paginated with five tablets per page. |
 | **Inward** | Download the Excel template, upload a filled file to bulk add stock with a preview and import result, and search the current stock list. |
 | **Customised Bill** | Create, edit and delete bill layouts: shop name, address, phone, GSTIN, footer note, terms and thank-you message. Choose the layout while billing. |
 
@@ -104,8 +104,9 @@ Billing tables (each row has `store_code`):
 5. `bill_templates` – customised bill layouts (one default created per store)
 6. `customers` – customer details + default layout (indexed per store on phone
    and name)
-7. `products` – tablets with code, batch, price, stock, expiry (unique
-   `(store_code, lower(name))`, indexed on `(store_code, lower(code))`)
+7. `products` – tablets with code, batch, HSN, GST %, price, stock, expiry
+   (unique `(store_code, lower(name))`, indexed on
+   `(store_code, lower(code))`)
 8. `invoices` – bill header (number, customer, subtotal, discount, total);
    unique `(store_code, invoice_no)`, indexed per store
 9. `invoice_items` – tablets on each bill with morning/evening/night dosage
@@ -153,7 +154,7 @@ token's store:
 | Method | Route | Purpose |
 | --- | --- | --- |
 | GET | `/products?search=` | List/search tablets by name or code |
-| POST | `/products` | Add a tablet (duplicate names are rejected inside the store) |
+| POST | `/products` | Add a tablet (duplicate names are rejected inside the store). Body includes `name`, `code`, `batch`, `hsn`, `gst`, `price`, `stock`, `expiry` |
 | PUT/DELETE | `/products/:id` | Edit or delete a tablet |
 | GET/POST | `/customers` | List or add customers |
 | GET | `/customers/by-phone?phone=` | Look up a customer + default layout |
@@ -353,15 +354,20 @@ tablet names across lines.
 
 The downloaded template has one sheet with these columns:
 
-| Medicine Name | Tablet Code | Batch No | Expiry (MM/YY) | Qty | Free | Price (MRP) |
-| --- | --- | --- | --- | --- | --- | --- |
+| Medicine Name | Tablet Code | Batch No | HSN | Expiry (MM/YY) | Qty | Free | GST % | Price (MRP) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 - `Medicine Name` and `Qty` are required; the other columns are optional.
+- `HSN` is saved on the tablet as text (the template text-formats the column so
+  codes like `0401` keep leading zeros).
 - `Expiry` accepts supplier invoice style `MM/YY` (e.g. `05/28` = May 2028),
   `MM/YYYY`, `YYYY-MM-DD`, `DD/MM/YYYY` and real Excel dates. The template
   text-formats the expiry column so Excel does not turn `05/28` into a date
   with the current year.
 - `Free` units are added to stock along with `Qty` (`Qty + Free`).
+- `GST %` is saved on the tablet (0 to 100, e.g. `5` or `12`). It is stored
+  for reference; bill totals are not changed by GST. A blank cell keeps the
+  existing GST % for an existing tablet.
 - `Price (MRP)` is the selling price per unit; `0` keeps the current price.
 - Old template headers (`Tablet Name`, `Batch`, `Price`, `Quantity`,
   `Expiry (YYYY-MM-DD)`) still work.
@@ -369,9 +375,9 @@ The downloaded template has one sheet with these columns:
   `Description & Packing` / `Medicine Name`, `HSN/SAC`, `Batch No`, `Exp`,
   `Qty`, `Free`, `Rate`, `PD %`, `MRP`, `GST %`, `Total`, `Amount`. When both
   `Rate` (purchase rate) and `MRP` (selling price) are present, `MRP` is used
-  as the selling price, then `Price`, then `Rate`. `S.No`, `HSN`, `GST %`,
-  `Amount` and other tax columns are not stored and are ignored.
+  as the selling price, then `Price`, then `Rate`. `HSN` and `GST %` are saved
+  on the tablet; `S.No`, `Amount` and other invoice-only columns are ignored.
 - Rows are matched by code first (when given), otherwise by name,
-  case-insensitively: stock is increased and code/price/batch/expiry are
-  updated.
+  case-insensitively: stock is increased and code/price/batch/HSN/GST %/expiry
+  are updated when the sheet has a value.
 - Invalid rows are listed in the preview and skipped; valid rows still import.

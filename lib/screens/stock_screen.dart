@@ -101,6 +101,8 @@ class _StockScreenState extends State<StockScreen> {
           name: draft.name,
           code: draft.code,
           batch: draft.batch,
+          hsn: draft.hsn,
+          gst: draft.gst,
           price: draft.price,
           stock: draft.stock,
           expiry: draft.expiry,
@@ -111,6 +113,8 @@ class _StockScreenState extends State<StockScreen> {
           name: draft.name,
           code: draft.code,
           batch: draft.batch,
+          hsn: draft.hsn,
+          gst: draft.gst,
           price: draft.price,
           stock: draft.stock,
           expiry: draft.expiry,
@@ -444,7 +448,7 @@ class _StockTable extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SizedBox(
-        width: 840,
+        width: 1040,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -477,8 +481,20 @@ class _StockTable extends StatelessWidget {
                   ),
                   const Expanded(
                     flex: 2,
+                    child: Text('HSN', style: _headerStyle),
+                  ),
+                  const Expanded(
+                    flex: 2,
                     child: Text(
                       'PRICE (₹)',
+                      textAlign: TextAlign.right,
+                      style: _headerStyle,
+                    ),
+                  ),
+                  const Expanded(
+                    flex: 1,
+                    child: Text(
+                      'GST',
                       textAlign: TextAlign.right,
                       style: _headerStyle,
                     ),
@@ -584,7 +600,18 @@ class _StockTableRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              product.batch.isEmpty ? '—' : product.batch,
+              product.batch.isEmpty ? '–' : product.batch,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.secondary,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              product.hsn.isEmpty ? '–' : product.hsn,
               softWrap: true,
               style: const TextStyle(
                 fontSize: 11.5,
@@ -601,6 +628,18 @@ class _StockTableRow extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: AppColors.text,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 1,
+            child: Text(
+              formatPercent(product.gst),
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.secondary,
               ),
             ),
           ),
@@ -739,6 +778,7 @@ class _StockCardRow extends StatelessWidget {
     final meta = [
       if (product.code.isNotEmpty) 'Code ${product.code}',
       if (product.batch.isNotEmpty) 'Batch ${product.batch}',
+      if (product.hsn.isNotEmpty) 'HSN ${product.hsn}',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -780,6 +820,10 @@ class _StockCardRow extends StatelessWidget {
                     _MiniPill(
                       label: formatMoney(product.price),
                       color: AppColors.primaryDark,
+                    ),
+                    _MiniPill(
+                      label: 'GST ${formatPercent(product.gst)}',
+                      color: AppColors.secondary,
                     ),
                     _MiniPill(
                       label: 'Stock ${product.stock}',
@@ -1052,6 +1096,8 @@ class _ProductDraft {
     required this.name,
     required this.code,
     required this.batch,
+    required this.hsn,
+    required this.gst,
     required this.price,
     required this.stock,
     this.expiry,
@@ -1060,6 +1106,8 @@ class _ProductDraft {
   final String name;
   final String code;
   final String batch;
+  final String hsn;
+  final double gst;
   final double price;
   final int stock;
   final String? expiry;
@@ -1079,6 +1127,8 @@ class _ProductDialogState extends State<_ProductDialog> {
   late final TextEditingController _name;
   late final TextEditingController _code;
   late final TextEditingController _batch;
+  late final TextEditingController _hsn;
+  late final TextEditingController _gst;
   late final TextEditingController _price;
   late final TextEditingController _stock;
   late final TextEditingController _expiry;
@@ -1090,6 +1140,18 @@ class _ProductDialogState extends State<_ProductDialog> {
     _name = TextEditingController(text: product?.name ?? '');
     _code = TextEditingController(text: product?.code ?? '');
     _batch = TextEditingController(text: product?.batch ?? '');
+    _hsn = TextEditingController(text: product?.hsn ?? '');
+    final gst = product?.gst ?? 0;
+    _gst = TextEditingController(
+      text: gst == 0
+          ? ''
+          : gst == gst.roundToDouble()
+              ? gst.toStringAsFixed(0)
+              : gst
+                  .toStringAsFixed(2)
+                  .replaceFirst(RegExp(r'0+$'), '')
+                  .replaceFirst(RegExp(r'\.$'), ''),
+    );
     final price = product?.price ?? 0;
     _price = TextEditingController(
       text: price == price.roundToDouble()
@@ -1105,6 +1167,8 @@ class _ProductDialogState extends State<_ProductDialog> {
     _name.dispose();
     _code.dispose();
     _batch.dispose();
+    _hsn.dispose();
+    _gst.dispose();
     _price.dispose();
     _stock.dispose();
     _expiry.dispose();
@@ -1119,6 +1183,8 @@ class _ProductDialogState extends State<_ProductDialog> {
         name: _name.text.trim(),
         code: _code.text.trim(),
         batch: _batch.text.trim(),
+        hsn: _hsn.text.trim(),
+        gst: double.tryParse(_gst.text.trim()) ?? 0,
         price: double.tryParse(_price.text.trim()) ?? 0,
         stock: int.tryParse(_stock.text.trim()) ?? 0,
         expiry: _expiry.text.trim().isEmpty ? null : _expiry.text.trim(),
@@ -1190,6 +1256,65 @@ class _ProductDialogState extends State<_ProductDialog> {
                         Expanded(child: codeField),
                         gap,
                         Expanded(child: batchField),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = SizedBox(width: 12);
+                    final hsnField = TextFormField(
+                      key: const ValueKey('product-hsn-field'),
+                      controller: _hsn,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                            RegExp(r'[0-9A-Za-z]')),
+                        LengthLimitingTextInputFormatter(16),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'HSN / SAC',
+                        hintText: '30049099',
+                      ),
+                    );
+                    final gstField = TextFormField(
+                      key: const ValueKey('product-gst-field'),
+                      controller: _gst,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'GST %',
+                        hintText: '5',
+                      ),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) return null;
+                        final parsed = double.tryParse(text);
+                        if (parsed == null || parsed < 0 || parsed > 100) {
+                          return 'Enter GST between 0 and 100';
+                        }
+                        return null;
+                      },
+                    );
+                    if (constraints.maxWidth < 340) {
+                      return Column(
+                        children: [
+                          hsnField,
+                          const SizedBox(height: 12),
+                          gstField,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: hsnField),
+                        gap,
+                        Expanded(child: gstField),
                       ],
                     );
                   },

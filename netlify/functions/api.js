@@ -137,6 +137,8 @@ const SCHEMA = [
     name TEXT NOT NULL,
     code TEXT NOT NULL DEFAULT '',
     batch TEXT NOT NULL DEFAULT '',
+    hsn TEXT NOT NULL DEFAULT '',
+    gst NUMERIC(5,2) NOT NULL DEFAULT 0,
     price NUMERIC(12,2) NOT NULL DEFAULT 0,
     stock INTEGER NOT NULL DEFAULT 0,
     expiry TEXT,
@@ -179,6 +181,8 @@ const MIGRATIONS = [
   "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS store_code TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE invoice_items ADD COLUMN IF NOT EXISTS store_code TEXT NOT NULL DEFAULT ''",
   'ALTER TABLE products ADD COLUMN IF NOT EXISTS code TEXT NOT NULL DEFAULT \'\'',
+  "ALTER TABLE products ADD COLUMN IF NOT EXISTS hsn TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE products ADD COLUMN IF NOT EXISTS gst NUMERIC(5,2) NOT NULL DEFAULT 0',
   'ALTER TABLE invoice_items ADD COLUMN IF NOT EXISTS morning INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE invoice_items ADD COLUMN IF NOT EXISTS evening INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE invoice_items ADD COLUMN IF NOT EXISTS night INTEGER NOT NULL DEFAULT 0',
@@ -247,6 +251,16 @@ function cleanText(value) {
 function toInt(value) {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+// Returns null when GST is not given (keep the stored value), a number
+// between 0 and 100, or NaN when the input is invalid.
+function gstPercent(value) {
+  if (value == null) return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return NaN;
+  return Math.round(parsed * 100) / 100;
 }
 
 function toId(value, label = 'id') {
@@ -1044,7 +1058,7 @@ const ITEM_COLUMNS =
 
 // ---------------------------------------------------------------- products
 
-const PRODUCT_COLUMNS = 'id, name, code, batch, price, stock, expiry';
+const PRODUCT_COLUMNS = 'id, name, code, batch, hsn, gst, price, stock, expiry';
 
 function categoryForProduct(name) {
   const n = String(name || '').toLowerCase();
@@ -1091,11 +1105,16 @@ async function saveProduct(db, storeCode, id, body) {
   const name = str(body.name);
   const code = str(body.code);
   const batch = str(body.batch);
+  // Older app builds do not send hsn/gst when editing a tablet. Keeping
+  // them null lets the UPDATE keep the stored values instead of clearing them.
+  const hsn = body.hsn === undefined || body.hsn === null ? null : str(body.hsn);
+  const gst = gstPercent(body.gst);
   const price = Number(body.price) || 0;
   const stock = toInt(body.stock);
   const expiry = str(body.expiry) || null;
 
   if (!name) throw new HttpError(400, 'Tablet name is required');
+  if (Number.isNaN(gst)) throw new HttpError(400, 'GST % must be between 0 and 100');
   if (price < 0) throw new HttpError(400, 'Price cannot be negative');
   if (stock < 0) throw new HttpError(400, 'Stock cannot be negative');
 
@@ -1111,20 +1130,22 @@ async function saveProduct(db, storeCode, id, body) {
 
   if (id == null) {
     const result = await db.query(
-      `INSERT INTO products (store_code, name, code, batch, price, stock, expiry)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO products (store_code, name, code, batch, hsn, gst, price, stock, expiry)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING ${PRODUCT_COLUMNS}`,
-      [storeCode, name, code, batch, price, stock, expiry],
+      [storeCode, name, code, batch, hsn ?? '', gst ?? 0, price, stock, expiry],
     );
     return result.rows[0];
   }
   const result = await db.query(
     `UPDATE products SET
-       name = $1, code = $2, batch = $3, price = $4,
-       stock = $5, expiry = $6, updated_at = now()
-     WHERE id = $7 AND store_code = $8
+       name = $1, code = $2, batch = $3,
+       hsn = COALESCE($4::text, hsn),
+       gst = COALESCE($5::numeric, gst),
+       price = $6, stock = $7, expiry = $8, updated_at = now()
+     WHERE id = $9 AND store_code = $10
      RETURNING ${PRODUCT_COLUMNS}`,
-    [name, code, batch, price, stock, expiry, id, storeCode],
+    [name, code, batch, hsn, gst, price, stock, expiry, id, storeCode],
   );
   if (result.rowCount === 0) throw new HttpError(404, 'Tablet not found');
   return result.rows[0];
@@ -1517,11 +1538,17 @@ async function importInward(db, storeCode, body) {
         const name = str(row.name);
         const code = str(row.code);
         const batch = str(row.batch);
+        const hsn = str(row.hsn);
+        const gst = gstPercent(row.gst);
         const price = Number(row.price) || 0;
         const qty = toInt(row.qty);
         const expiry = row.expiry == null || row.expiry === '' ? null : String(row.expiry);
         if (!name) {
           errors.push(`Row ${row.row_number ?? '?'}: Tablet Name is empty`);
+          continue;
+        }
+        if (Number.isNaN(gst)) {
+          errors.push(`Row ${row.row_number ?? '?'}: GST % must be between 0 and 100`);
           continue;
         }
 
@@ -1541,9 +1568,9 @@ async function importInward(db, storeCode, body) {
 
         if (!existing || existing.rowCount === 0) {
           await client.query(
-            `INSERT INTO products (store_code, name, code, batch, price, stock, expiry)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [storeCode, name, code, batch, price, qty, expiry],
+            `INSERT INTO products (store_code, name, code, batch, hsn, gst, price, stock, expiry)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [storeCode, name, code, batch, hsn, gst ?? 0, price, qty, expiry],
           );
           added++;
         } else {
@@ -1552,12 +1579,14 @@ async function importInward(db, storeCode, body) {
             `UPDATE products SET
                code = CASE WHEN $3::text = '' THEN code ELSE $3::text END,
                batch = CASE WHEN $4::text = '' THEN batch ELSE $4::text END,
-               price = CASE WHEN $5::float8 > 0 THEN $5::float8 ELSE price END,
-               stock = stock + $6::int,
-               expiry = COALESCE($7::text, expiry),
+               hsn = CASE WHEN $5::text = '' THEN hsn ELSE $5::text END,
+               gst = COALESCE($6::numeric, gst),
+               price = CASE WHEN $7::float8 > 0 THEN $7::float8 ELSE price END,
+               stock = stock + $8::int,
+               expiry = COALESCE($9::text, expiry),
                updated_at = now()
              WHERE id = $1 AND store_code = $2`,
-            [id, storeCode, code, batch, price, qty, expiry],
+            [id, storeCode, code, batch, hsn, gst, price, qty, expiry],
           );
           updated++;
         }

@@ -300,12 +300,16 @@ class AppState extends ChangeNotifier {
     required String batch,
     required double price,
     required int stock,
+    String hsn = '',
+    double gst = 0,
     String? expiry,
   }) async {
     final product = await _repo.saveProduct(
       name: name,
       code: code,
       batch: batch,
+      hsn: hsn,
+      gst: gst,
       price: price,
       stock: stock,
       expiry: expiry,
@@ -321,6 +325,8 @@ class AppState extends ChangeNotifier {
     required String batch,
     required double price,
     required int stock,
+    String hsn = '',
+    double gst = 0,
     String? expiry,
   }) async {
     final product = await _repo.saveProduct(
@@ -328,6 +334,8 @@ class AppState extends ChangeNotifier {
       name: name,
       code: code,
       batch: batch,
+      hsn: hsn,
+      gst: gst,
       price: price,
       stock: stock,
       expiry: expiry,

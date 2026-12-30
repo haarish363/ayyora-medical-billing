@@ -11,8 +11,7 @@ import 'package:medic_billing/screens/stock_screen.dart';
 import 'package:medic_billing/state/app_state.dart';
 import 'package:provider/provider.dart';
 
-String _isoDate(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
+String _isoDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 
@@ -186,6 +185,8 @@ class FakeAppState extends AppState {
     required String batch,
     required double price,
     required int stock,
+    String hsn = '',
+    double gst = 0,
     String? expiry,
   }) async {
     final product = Product(
@@ -193,6 +194,8 @@ class FakeAppState extends AppState {
       name: name,
       code: code,
       batch: batch,
+      hsn: hsn,
+      gst: gst,
       price: price,
       stock: stock,
       expiry: expiry,
@@ -210,6 +213,8 @@ class FakeAppState extends AppState {
     required String batch,
     required double price,
     required int stock,
+    String hsn = '',
+    double gst = 0,
     String? expiry,
   }) async {
     final updated = Product(
@@ -217,6 +222,8 @@ class FakeAppState extends AppState {
       name: name,
       code: code,
       batch: batch,
+      hsn: hsn,
+      gst: gst,
       price: price,
       stock: stock,
       expiry: expiry,
@@ -389,7 +396,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('dashboard quick actions exclude Reports and open Stock on phone',
+    testWidgets(
+        'dashboard quick actions exclude Reports and open Stock on phone',
         (tester) async {
       await pumpApp(tester, const Size(390, 844));
       expect(find.byKey(const ValueKey('quick-action-7')), findsNothing);
@@ -419,8 +427,9 @@ void main() {
         await navigateTo(tester, 1);
 
         final newBill = find.byType(NewBillScreen);
-        final searchField =
-            find.descendant(of: newBill, matching: find.byType(TextField)).at(2);
+        final searchField = find
+            .descendant(of: newBill, matching: find.byType(TextField))
+            .at(2);
 
         await tester.enterText(searchField, 'Para');
         await tester.pumpAndSettle();
@@ -475,8 +484,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Add Customer'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('customer-name-field')),
-          findsOneWidget);
+      expect(find.byKey(const ValueKey('customer-name-field')), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -486,8 +494,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'New Layout'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const ValueKey('template-name-field')),
-          findsOneWidget);
+      expect(find.byKey(const ValueKey('template-name-field')), findsOneWidget);
       expect(find.text('Save Layout'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -497,8 +504,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Add Tablet'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(
-          find.byKey(const ValueKey('product-name-field')), findsOneWidget);
+      expect(find.byKey(const ValueKey('product-name-field')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('product-expiry-field')), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
@@ -538,8 +544,7 @@ void main() {
       expect(within(StockScreen, find.text('All (6)')), findsOneWidget);
       expect(within(StockScreen, find.text('Low Stock (3)')), findsOneWidget);
       expect(within(StockScreen, find.text('Near Expiry (1)')), findsOneWidget);
-      expect(
-          within(StockScreen, find.textContaining('Showing 1 – 5 of 6')),
+      expect(within(StockScreen, find.textContaining('Showing 1 – 5 of 6')),
           findsOneWidget);
       expect(
         within(StockScreen, find.text('Amlodipine 5mg')),
@@ -555,7 +560,8 @@ void main() {
 
       await tester.tap(find.byTooltip('Previous page'));
       await tester.pumpAndSettle();
-      expect(within(StockScreen, find.text('Paracetamol 650mg')), findsOneWidget);
+      expect(
+          within(StockScreen, find.text('Paracetamol 650mg')), findsOneWidget);
 
       await tester.tap(within(StockScreen, find.text('Low Stock (3)')));
       await tester.pumpAndSettle();
@@ -566,8 +572,8 @@ void main() {
         within(StockScreen, find.textContaining('Azithromycin 500mg')),
         findsOneWidget,
       );
-      expect(within(StockScreen, find.text('Pantoprazole 40mg')),
-          findsOneWidget);
+      expect(
+          within(StockScreen, find.text('Pantoprazole 40mg')), findsOneWidget);
       expect(within(StockScreen, find.text('Amlodipine 5mg')), findsOneWidget);
 
       await tester.tap(within(StockScreen, find.text('Near Expiry (1)')));
@@ -578,8 +584,7 @@ void main() {
         within(StockScreen, find.textContaining('Azithromycin 500mg')),
         findsOneWidget,
       );
-      expect(within(StockScreen, find.text('Pantoprazole 40mg')),
-          findsNothing);
+      expect(within(StockScreen, find.text('Pantoprazole 40mg')), findsNothing);
 
       await tester.tap(within(StockScreen, find.text('All (6)')));
       await tester.pumpAndSettle();
@@ -593,7 +598,8 @@ void main() {
 
       await tester.enterText(search, 'zzz');
       await tester.pumpAndSettle();
-      expect(within(StockScreen, find.text('No tablets found')), findsOneWidget);
+      expect(
+          within(StockScreen, find.text('No tablets found')), findsOneWidget);
 
       await tester.tap(
         within(StockScreen, find.byTooltip('Clear')),
@@ -626,6 +632,14 @@ void main() {
         'ZN-1',
       );
       await tester.enterText(
+        find.byKey(const ValueKey('product-hsn-field')),
+        '30049099',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('product-gst-field')),
+        '150',
+      );
+      await tester.enterText(
         find.byKey(const ValueKey('product-price-field')),
         '95.50',
       );
@@ -639,10 +653,21 @@ void main() {
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
+      expect(find.text('Enter GST between 0 and 100'), findsOneWidget);
+      expect(state.products.length, 6);
+      await tester.enterText(
+        find.byKey(const ValueKey('product-gst-field')),
+        '5',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
 
-      final added = state.products.firstWhere((p) => p.name == 'Zincovit Tablets');
+      final added =
+          state.products.firstWhere((p) => p.name == 'Zincovit Tablets');
       expect(added.code, 'ZINC');
       expect(added.batch, 'ZN-1');
+      expect(added.hsn, '30049099');
+      expect(added.gst, 5);
       expect(added.price, 95.5);
       expect(added.stock, 20);
       expect(added.expiry, '2028-12-31');
@@ -651,7 +676,10 @@ void main() {
       final search = find.byKey(const ValueKey('stock-search-field'));
       await tester.enterText(search, 'Zinc');
       await tester.pumpAndSettle();
-      expect(within(StockScreen, find.text('Zincovit Tablets')), findsOneWidget);
+      expect(
+          within(StockScreen, find.text('Zincovit Tablets')), findsOneWidget);
+      expect(within(StockScreen, find.text('30049099')), findsOneWidget);
+      expect(within(StockScreen, find.text('5%')), findsOneWidget);
       expect(within(StockScreen, find.textContaining('Showing 1 – 1 of 1')),
           findsOneWidget);
 
@@ -672,6 +700,8 @@ void main() {
           state.products.firstWhere((p) => p.name == 'Zincovit Tablets');
       expect(updated.stock, 31);
       expect(updated.name, 'Zincovit Tablets');
+      expect(updated.hsn, '30049099');
+      expect(updated.gst, 5);
 
       await tester.ensureVisible(
         within(StockScreen, find.byTooltip('Delete tablet')),
@@ -685,15 +715,15 @@ void main() {
 
       expect(state.products.any((p) => p.name == 'Zincovit Tablets'), isFalse);
       expect(state.products.length, 6);
-      expect(within(StockScreen, find.text('No tablets found')), findsOneWidget);
+      expect(
+          within(StockScreen, find.text('No tablets found')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await letSnackBarsExpire(tester);
     });
   });
 
   group('Customers', () {
-    testWidgets('search filters rows and add dialog validates',
-        (tester) async {
+    testWidgets('search filters rows and add dialog validates', (tester) async {
       await pumpApp(tester, const Size(1280, 800));
       await navigateTo(tester, 2);
 
@@ -719,8 +749,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilledButton, 'Add Customer'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('customer-name-field')),
-          findsOneWidget);
+      expect(find.byKey(const ValueKey('customer-name-field')), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(find.text('Enter the customer name'), findsOneWidget);
@@ -732,27 +761,31 @@ void main() {
   });
 
   group('Invoices', () {
-    testWidgets('search, clear and row actions work at 1280px',
-        (tester) async {
+    testWidgets('search, clear and row actions work at 1280px', (tester) async {
       await pumpApp(tester, const Size(1280, 800));
       await navigateTo(tester, 6);
 
-      expect(within(InvoicesScreen, find.text('INV-2026-0001')), findsOneWidget);
-      expect(within(InvoicesScreen, find.text('INV-2026-0002')), findsOneWidget);
+      expect(
+          within(InvoicesScreen, find.text('INV-2026-0001')), findsOneWidget);
+      expect(
+          within(InvoicesScreen, find.text('INV-2026-0002')), findsOneWidget);
 
       final search = find.byKey(const ValueKey('invoices-search-field'));
       await tester.enterText(search, 'walk-in');
       await tester.pumpAndSettle();
       expect(within(InvoicesScreen, find.text('INV-2026-0001')), findsNothing);
-      expect(within(InvoicesScreen, find.text('INV-2026-0002')), findsOneWidget);
+      expect(
+          within(InvoicesScreen, find.text('INV-2026-0002')), findsOneWidget);
 
       await tester.enterText(search, 'no-such-bill');
       await tester.pumpAndSettle();
-      expect(within(InvoicesScreen, find.text('No bills found')), findsOneWidget);
+      expect(
+          within(InvoicesScreen, find.text('No bills found')), findsOneWidget);
 
       await tester.tap(within(InvoicesScreen, find.byTooltip('Clear')));
       await tester.pumpAndSettle();
-      expect(within(InvoicesScreen, find.text('INV-2026-0001')), findsOneWidget);
+      expect(
+          within(InvoicesScreen, find.text('INV-2026-0001')), findsOneWidget);
 
       await tester.tap(within(InvoicesScreen, find.text('INV-2026-0001')));
       await tester.pumpAndSettle();
@@ -784,8 +817,8 @@ void main() {
       final search = find.byKey(const ValueKey('inward-stock-search'));
       await tester.enterText(search, 'para');
       await tester.pumpAndSettle();
-      expect(within(InwardScreen, find.text('Paracetamol 650mg')),
-          findsOneWidget);
+      expect(
+          within(InwardScreen, find.text('Paracetamol 650mg')), findsOneWidget);
       expect(
         within(InwardScreen, find.textContaining('Azithromycin')),
         findsNothing,
@@ -793,8 +826,8 @@ void main() {
 
       await tester.enterText(search, 'zzz');
       await tester.pumpAndSettle();
-      expect(within(InwardScreen, find.text('No tablets found')),
-          findsOneWidget);
+      expect(
+          within(InwardScreen, find.text('No tablets found')), findsOneWidget);
 
       await tester.tap(within(InwardScreen, find.byTooltip('Clear')));
       await tester.pumpAndSettle();

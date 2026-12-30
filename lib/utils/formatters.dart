@@ -14,6 +14,17 @@ String formatMoney(num value) => _money.format(value);
 
 String formatMoneyPlain(num value) => value.toStringAsFixed(2);
 
+/// Formats a percentage without trailing zeros: 5 -> `5%`, 5.5 -> `5.5%`.
+String formatPercent(num value) {
+  final text = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value
+          .toStringAsFixed(2)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+  return '$text%';
+}
+
 String formatBillDate(DateTime? date) =>
     date == null ? '—' : _billDate.format(date);
 

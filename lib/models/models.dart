@@ -135,6 +135,8 @@ class Product {
     required this.name,
     this.code = '',
     this.batch = '',
+    this.hsn = '',
+    this.gst = 0,
     this.price = 0,
     this.stock = 0,
     this.expiry,
@@ -144,6 +146,8 @@ class Product {
   final String name;
   final String code;
   final String batch;
+  final String hsn;
+  final double gst;
   final double price;
   final int stock;
   final String? expiry;
@@ -153,6 +157,8 @@ class Product {
         name: asString(row['name']),
         code: asString(row['code']),
         batch: asString(row['batch']),
+        hsn: asString(row['hsn']),
+        gst: asDouble(row['gst']),
         price: asDouble(row['price']),
         stock: asInt(row['stock']),
         expiry: row['expiry'] == null ? null : asString(row['expiry']),
@@ -284,8 +290,7 @@ class InvoiceLine {
   final int night;
 
   factory InvoiceLine.fromRow(Map<String, dynamic> row) => InvoiceLine(
-        productId:
-            row['product_id'] == null ? null : asInt(row['product_id']),
+        productId: row['product_id'] == null ? null : asInt(row['product_id']),
         productName: asString(row['product_name']),
         qty: asInt(row['qty']),
         price: asDouble(row['price']),
@@ -346,6 +351,8 @@ class InwardRow {
     required this.name,
     this.code = '',
     this.batch = '',
+    this.hsn = '',
+    this.gst,
     this.price = 0,
     this.qty = 0,
     this.freeQty = 0,
@@ -357,6 +364,11 @@ class InwardRow {
   final String name;
   final String code;
   final String batch;
+  final String hsn;
+
+  /// GST percentage from the sheet, or null when the cell is blank (existing
+  /// tablets keep their stored GST %).
+  final double? gst;
   final double price;
 
   /// Total units added to stock: billed quantity plus [freeQty].
