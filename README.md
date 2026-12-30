@@ -353,11 +353,25 @@ tablet names across lines.
 
 The downloaded template has one sheet with these columns:
 
-| Tablet Name | Tablet Code | Batch | Price | Quantity | Expiry (YYYY-MM-DD) |
-| --- | --- | --- | --- | --- | --- |
+| Medicine Name | Tablet Code | Batch No | Expiry (MM/YY) | Qty | Free | Price (MRP) |
+| --- | --- | --- | --- | --- | --- | --- |
 
-- `Tablet Name` and `Quantity` are required; `Tablet Code` is optional.
+- `Medicine Name` and `Qty` are required; the other columns are optional.
+- `Expiry` accepts supplier invoice style `MM/YY` (e.g. `05/28` = May 2028),
+  `MM/YYYY`, `YYYY-MM-DD`, `DD/MM/YYYY` and real Excel dates. The template
+  text-formats the expiry column so Excel does not turn `05/28` into a date
+  with the current year.
+- `Free` units are added to stock along with `Qty` (`Qty + Free`).
+- `Price (MRP)` is the selling price per unit; `0` keeps the current price.
+- Old template headers (`Tablet Name`, `Batch`, `Price`, `Quantity`,
+  `Expiry (YYYY-MM-DD)`) still work.
+- Supplier invoice layout also uploads directly: `S.No`,
+  `Description & Packing` / `Medicine Name`, `HSN/SAC`, `Batch No`, `Exp`,
+  `Qty`, `Free`, `Rate`, `PD %`, `MRP`, `GST %`, `Total`, `Amount`. When both
+  `Rate` (purchase rate) and `MRP` (selling price) are present, `MRP` is used
+  as the selling price, then `Price`, then `Rate`. `S.No`, `HSN`, `GST %`,
+  `Amount` and other tax columns are not stored and are ignored.
 - Rows are matched by code first (when given), otherwise by name,
-  case-insensitively: stock is increased and code/price/batch are updated.
-- Empty price (`0`) keeps the current price.
+  case-insensitively: stock is increased and code/price/batch/expiry are
+  updated.
 - Invalid rows are listed in the preview and skipped; valid rows still import.

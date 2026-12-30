@@ -174,7 +174,7 @@ class _InwardScreenState extends State<InwardScreen> {
                         icon: Icons.download_outlined,
                         title: 'Download Template',
                         description:
-                            'The template has columns for Tablet Name, Tablet Code, Batch, Price, Quantity and Expiry. Keep the header row unchanged.',
+                            'The template has columns for Medicine Name, Tablet Code, Batch No, Expiry, Qty, Free and Price (MRP). Supplier invoice sheets with Exp, Rate or MRP columns also work. Keep the header row unchanged.',
                         action: OutlinedButton.icon(
                           onPressed: _busy ? null : _downloadTemplate,
                           icon: const Icon(Icons.download_outlined, size: 18),
@@ -757,6 +757,11 @@ class _PreviewCard extends StatelessWidget {
               if (row.batch.isNotEmpty)
                 _MiniPill(
                   label: 'Batch ${row.batch}',
+                  color: AppColors.secondary,
+                ),
+              if (row.freeQty > 0)
+                _MiniPill(
+                  label: 'Free ${row.freeQty} (in Qty)',
                   color: AppColors.secondary,
                 ),
               _MiniPill(

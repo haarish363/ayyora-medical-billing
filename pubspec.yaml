@@ -1,7 +1,7 @@
 ﻿name: medic_billing
 description: Ayyora - multi-store medical billing app for medical shops with Gmail OTP login, Postgres storage and thermal printing.
 publish_to: "none"
-version: 2.0.0+1
+version: 2.0.1+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

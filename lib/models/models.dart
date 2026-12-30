@@ -348,6 +348,7 @@ class InwardRow {
     this.batch = '',
     this.price = 0,
     this.qty = 0,
+    this.freeQty = 0,
     this.expiry,
     this.error,
   });
@@ -357,7 +358,12 @@ class InwardRow {
   final String code;
   final String batch;
   final double price;
+
+  /// Total units added to stock: billed quantity plus [freeQty].
   final int qty;
+
+  /// Free units included in [qty] (0 when the sheet has no Free column).
+  final int freeQty;
   final String? expiry;
   final String? error;
 
